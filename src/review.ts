@@ -62,8 +62,12 @@ function now(): string {
   return new Date().toISOString();
 }
 
+/// Review id: `r<ms base36><32 random bits base36>`, the same shape as before
+/// the component port; the random part now comes from `crypto` (per-instance
+/// seeded `Math.random` would also do, but `crypto` is the better source).
 function newId(): string {
-  const rand = Math.floor(Math.random() * 0xffffffff)
+  const rand = crypto
+    .getRandomValues(new Uint32Array(1))[0]
     .toString(36)
     .padStart(7, "0");
   return `r${Date.now().toString(36)}${rand}`;

@@ -22,26 +22,41 @@ Reviews** page. The plugin then starts a dedicated agent session named
 
 ## Build
 
+A WebAssembly component built with the Peckboard plugin SDK
+(`peckboard-plugin-sdk`, QuickJS backend). `peck-plugin` must be on `PATH`
+or named by `PECK_PLUGIN`.
+
 ```bash
-./build.sh        # npm install (first run) + esbuild + extism-js → dist/plugin.wasm
-npm test          # bundle + vitest
+npm ci            # also generates src/generated/pageBundle.ts (prepare)
+npm test          # page bundle + vitest
+npm run build     # → dist/pr-review.wasm
 ```
 
-Needs `extism-js` on `PATH`. `esbuild.js` bundles `page/main.js` into
-`src/generated/pageBundle.ts` (not committed) and then the plugin into
-`dist/index.js`.
+`scripts/build-page.mjs` bundles `page/main.js` into
+`src/generated/pageBundle.ts` (not committed); the page loads nothing from
+elsewhere (Peckboard's plugin-page CSP allows only same-origin loads).
+`.github/workflows/release.yml` builds the component with the SDK's reusable
+workflow on pushes to `component-port` and on `v<version>` tags (release).
+
+## Capabilities
+
+`manifest.json` requests `store`, `projects` (the folder list), `models`,
+`sessions-read` (session listing and `session.agent.ended`),
+`sessions-write` (create and start review sessions from the page),
+`sessions-orchestrate` (tool-started reviews, watchdog nudges, cancel,
+finish notices) and `user-authority` (the authed page routes). No network.
 
 ## Layout
 
-| File                 | Role                                                             |
-| -------------------- | ---------------------------------------------------------------- |
-| `src/manifest.ts`    | Identity, hooks, permissions, sidebar entry, routes, tool schemas |
-| `src/http.ts`        | Page shell + the authed `/api/plugin-ui/pr-review/*` routes      |
-| `src/review.ts`      | State machine: start/rerun/cancel/delete, tools, watchdog        |
-| `src/validate.ts`    | Strict result validation, sorting, counts                        |
-| `src/prompt.ts`      | Reviewer prompt, orchestration, fixed contract, kickoff/nudge    |
-| `src/host.ts`        | Host-function FFI (keep in sync with `src/index.d.ts`)           |
-| `page/`              | The page UI (bundled into the wasm)                              |
+| File              | Role                                                               |
+| ----------------- | ------------------------------------------------------------------ |
+| `manifest.json`   | Identity, capabilities, hooks, sidebar entry, routes, tool schemas |
+| `src/http.ts`     | Page shell + the authed `/api/plugin-ui/pr-review/*` routes        |
+| `src/review.ts`   | State machine: start/rerun/cancel/delete, tools, watchdog          |
+| `src/validate.ts` | Strict result validation, sorting, counts                          |
+| `src/prompt.ts`   | Reviewer prompt, orchestration, fixed contract, kickoff/nudge      |
+| `src/host.ts`     | Host functions through the plugin SDK                              |
+| `page/`           | The page UI (bundled into the component)                           |
 
 ## Routes
 
@@ -140,6 +155,7 @@ Both tools resolve the review from the **calling session's id** (the
 
 All of these rules live in the fixed contract, so they hold under a custom
 global prompt.
+
 ## Watchdog
 
 `session.agent.ended` fires when a review session's run ends. If no result
